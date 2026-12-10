@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}All Lost &amp; Found Items{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <div>
+        <h1>All Lost &amp; Found Items</h1>
+        <p class="section-subtitle">Search and filter every item reported across campus ({{ items|length }} found).</p>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a class="btn btn-lost btn-sm" href="{{ url_for('report_lost') }}">+ Report Lost</a>
+        <a class="btn btn-found btn-sm" href="{{ url_for('report_found') }}">+ Report Found</a>
+    </div>
+</div>
+
+<form class="filter-bar" method="GET" action="{{ url_for('list_items') }}">
+    <input type="search" name="q" placeholder="Search item name, description, or location..."
+           value="{{ search_query }}">
+
+    <select name="type" aria-label="Filter by report type">
+        <option value="" {% if not selected_type %}selected{% endif %}>Lost &amp; Found (All)</option>
+        <option value="lost" {% if selected_type == 'lost' %}selected{% endif %}>Lost Items Only</option>
+        <option value="found" {% if selected_type == 'found' %}selected{% endif %}>Found Items Only</option>
+    </select>
+
+    <select name="category" aria-label="Filter by category">
+        <option value="All" {% if selected_category == 'All' %}selected{% endif %}>All Categories</option>
+        {% for cat in categories %}
+            <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+    </select>
+
+    <select name="status" aria-label="Filter by status">
+        <option value="" {% if not selected_status %}selected{% endif %}>Any Status</option>
+        <option value="open" {% if selected_status == 'open' %}selected{% endif %}>Open</option>
+        <option value="pending_verification" {% if selected_status == 'pending_verification' %}selected{% endif %}>Verifying Ownership</option>
+        <option value="returned" {% if selected_status == 'returned' %}selected{% endif %}>Returned</option>
+    </select>
+
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+</form>
+
+{% if items %}
+    <div class="items-grid">
+        {% for item in items %}
+            <article class="card">
+                <div class="card-media">
+                    {% if item.photo_filename %}
+                        <img src="{{ url_for('static', filename='uploads/' + item.photo_filename) }}" alt="{{ item.item_name }}">
+                    {% else %}
+                        <div class="photo-placeholder">
+                            <span>{% if item.report_type == 'lost' %}🔎{% else %}📦{% endif %}</span>
+                            <small>No photo uploaded</small>
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    <div class="badge-row">
+                        <span class="badge badge-{{ item.report_type }}">{{ item.report_type }}</span>
+                        {% if item.status == 'returned' %}
+                            <span class="badge badge-returned">Returned</span>
+                        {% elif item.status == 'pending_verification' %}
+                            <span class="badge badge-pending">Verifying</span>
+                        {% else %}
+                            <span class="badge badge-category">{{ item.category }}</span>
+                        {% endif %}
+                    </div>
+                    <h2 class="card-title">{{ item.item_name }}</h2>
+                    <p class="card-desc">{{ item.description }}</p>
+                    <div class="meta-list">
+                        <span>📍 {{ item.location }}</span>
+                        <span>📅 {{ item.event_date }}</span>
+                        <span>👤 {{ item.reporter_name }}</span>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a class="btn btn-outline btn-sm" href="{{ url_for('item_detail', item_id=item.id) }}">Details &amp; Matches</a>
+                    {% if item.status != 'returned' %}
+                        <a class="btn btn-primary btn-sm" href="{{ url_for('verify_ownership', item_id=item.id) }}">Verify &amp; Return</a>
+                    {% else %}
+                        <span class="field-hint">Returned to {{ item.returned_to }}</span>
+                    {% endif %}
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="panel">
+        <p>No items matched your filters. <a href="{{ url_for('list_items') }}">Reset filters</a> or report a new item.</p>
+    </div>
+{% endif %}
+{% endblock %}

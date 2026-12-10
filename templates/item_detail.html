@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}{{ item.item_name }}{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <div>
+        <a href="{{ url_for('list_items') }}" class="field-hint">&larr; Back to All Items</a>
+        <h1 style="margin-top:6px;">{{ item.item_name }}</h1>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <span class="badge badge-{{ item.report_type }}">{{ item.report_type }}</span>
+        {% if item.status == 'returned' %}
+            <span class="badge badge-returned">Returned</span>
+        {% elif item.status == 'pending_verification' %}
+            <span class="badge badge-pending">Pending Verification</span>
+        {% else %}
+            <span class="badge badge-category">Open Case</span>
+        {% endif %}
+    </div>
+</div>
+
+<div class="detail-grid">
+    <div class="panel">
+        {% if item.photo_filename %}
+            <img class="detail-photo" src="{{ url_for('static', filename='uploads/' + item.photo_filename) }}" alt="{{ item.item_name }}">
+        {% else %}
+            <div class="card-media" style="height:280px; border-radius:12px;">
+                <div class="photo-placeholder">
+                    <span>{% if item.report_type == 'lost' %}🔎{% else %}📦{% endif %}</span>
+                    <small>No photo was uploaded for this report</small>
+                </div>
+            </div>
+        {% endif %}
+
+        {% if item.status == 'returned' %}
+            <div class="alert alert-success" style="margin-top:16px;">
+                <strong>Verified &amp; Returned!</strong><br>
+                Returned to <strong>{{ item.returned_to }}</strong> on {{ item.returned_at }}.
+            </div>
+        {% else %}
+            <div style="margin-top:18px; display:flex; flex-direction:column; gap:10px;">
+                <a class="btn btn-primary" href="{{ url_for('verify_ownership', item_id=item.id) }}">
+                    🛡️ Verify Ownership &amp; Request Return
+                </a>
+                <p class="field-hint">
+                    Ownership verification is required before any item can be marked Returned.
+                </p>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="panel">
+        <h2 style="margin-bottom:14px;">Case Details</h2>
+        <p style="margin-bottom:16px;">{{ item.description }}</p>
+
+        <div class="meta-list" style="border-top:1px solid var(--border); padding-top:14px; gap:8px;">
+            <span><strong>Category:</strong> {{ item.category }}</span>
+            <span><strong>Date {% if item.report_type == 'lost' %}Lost{% else %}Found{% endif %}:</strong> {{ item.event_date }}</span>
+            <span><strong>Location:</strong> {{ item.location }}</span>
+            {% if item.holding_location %}
+                <span><strong>Currently Held At:</strong> {{ item.holding_location }}</span>
+            {% endif %}
+            <span><strong>Reported By:</strong> {{ item.reporter_name }} ({{ item.reporter_contact }})</span>
+            <span><strong>Report ID:</strong> #{{ item.id }} &bull; Logged {{ item.created_at }}</span>
+        </div>
+
+        {% if item.verification_clue %}
+            <div class="clue-box">
+                <strong>🔒 Private Verification Clue Recorded</strong>
+                <p class="field-hint" style="margin-top:4px;">
+                    A hidden detail is stored in SQLite to check claimants during ownership verification.
+                    It is kept hidden here so only the true owner can describe it.
+                </p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<section style="margin-top:34px;">
+    <div class="section-header">
+        <div>
+            <h2>AI-Suggested Matches for This Item</h2>
+            <p class="section-subtitle">Opposite-type items ranked by similarity score.</p>
+        </div>
+        <a class="btn btn-outline btn-sm" href="{{ url_for('view_matches') }}">Open Full Detective Board</a>
+    </div>
+
+    {% if item.status == 'returned' %}
+        <div class="panel">
+            <p class="section-subtitle">This case is closed because the item has already been verified and returned.</p>
+        </div>
+    {% elif matches %}
+        <div class="match-list">
+            {% for m in matches %}
+                {% set other = m.other_item %}
+                <article class="match-card">
+                    <div class="match-header">
+                        <div class="score-pill {% if m.confidence == 'High' %}score-high{% elif m.confidence == 'Medium' %}score-medium{% else %}score-low{% endif %}">
+                            🎯 {{ m.score }}% Similarity ({{ m.confidence }})
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <a class="btn btn-outline btn-sm" href="{{ url_for('item_detail', item_id=other.id) }}">View Item</a>
+                            {% if item.report_type == 'found' %}
+                                <a class="btn btn-primary btn-sm"
+                                   href="{{ url_for('verify_ownership', item_id=item.id, matched_id=other.id) }}">
+                                    Verify &amp; Return Match
+                                </a>
+                            {% else %}
+                                <a class="btn btn-primary btn-sm"
+                                   href="{{ url_for('verify_ownership', item_id=other.id, matched_id=item.id) }}">
+                                    Verify &amp; Claim Match
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="pair-box">
+                        <div class="pair-thumb">
+                            {% if other.photo_filename %}
+                                <img class="pair-thumb" src="{{ url_for('static', filename='uploads/' + other.photo_filename) }}" alt="{{ other.item_name }}">
+                            {% else %}
+                                {% if other.report_type == 'lost' %}🚨{% else %}📦{% endif %}
+                            {% endif %}
+                        </div>
+                        <div>
+                            <span class="badge badge-{{ other.report_type }}">{{ other.report_type }}</span>
+                            <h3 style="margin-top:6px;">{{ other.item_name }}</h3>
+                            <p class="field-hint">{{ other.description }}</p>
+                            <p class="field-hint" style="margin-top:4px;">📍 {{ other.location }} &bull; 📅 {{ other.event_date }}</p>
+                        </div>
+                    </div>
+
+                    <div class="clue-tags">
+                        {% for reason in m.reasons %}
+                            <span class="clue-tag">{{ reason }}</span>
+                        {% endfor %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="panel">
+            <p class="section-subtitle">No strong AI matches found yet for this item. Check back after new reports are posted.</p>
+        </div>
+    {% endif %}
+</section>
+
+{% if claims %}
+<section style="margin-top:34px;">
+    <div class="section-header">
+        <h2>Ownership Verification History ({{ claims|length }})</h2>
+        <a class="btn btn-outline btn-sm" href="{{ url_for('verify_ownership', item_id=item.id) }}">Open Verification Panel</a>
+    </div>
+    <div class="match-list">
+        {% for c in claims %}
+            <div class="panel" style="padding:18px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+                    <div>
+                        <strong>{{ c.claimant_name }}</strong> ({{ c.claimant_contact }})
+                        <p class="field-hint">Submitted {{ c.created_at }} &bull; AI Clue Confidence: {{ c.clue_match_score }}%</p>
+                    </div>
+                    <span class="badge {% if c.status == 'approved' %}badge-found{% elif c.status == 'rejected' %}badge-lost{% else %}badge-pending{% endif %}">
+                        {{ c.status }}
+                    </span>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+{% endblock %}

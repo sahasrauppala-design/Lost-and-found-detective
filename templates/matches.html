@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}AI Detective Matches{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <div>
+        <h1>🕵️ AI Detective Matches</h1>
+        <p class="section-subtitle">
+            Automated similarity scoring comparing active Lost and Found reports by keywords,
+            synonyms, category, campus location, date proximity, and photo colors.
+        </p>
+    </div>
+
+    <form method="GET" action="{{ url_for('view_matches') }}" style="display:flex; gap:8px; align-items:center;">
+        <select name="confidence" aria-label="Filter by confidence">
+            <option value="All" {% if confidence_filter == 'All' %}selected{% endif %}>All Confidence Levels</option>
+            <option value="High" {% if confidence_filter == 'High' %}selected{% endif %}>High (70%+)</option>
+            <option value="Medium" {% if confidence_filter == 'Medium' %}selected{% endif %}>Medium (45-69%)</option>
+            <option value="Low" {% if confidence_filter == 'Low' %}selected{% endif %}>Low (25-44%)</option>
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+    </form>
+</div>
+
+{% if matches %}
+    <div class="match-list">
+        {% for match in matches %}
+            <article class="match-card">
+                <div class="match-header">
+                    <div class="score-pill {% if match.confidence == 'High' %}score-high{% elif match.confidence == 'Medium' %}score-medium{% else %}score-low{% endif %}">
+                        🎯 {{ match.score }}% Match &bull; {{ match.confidence }} Confidence
+                    </div>
+
+                    <a class="btn btn-primary btn-sm"
+                       href="{{ url_for('verify_ownership', item_id=match.found_item.id, matched_id=match.lost_item.id) }}">
+                        🛡️ Verify Ownership &amp; Return
+                    </a>
+                </div>
+
+                <div class="match-pair">
+                    <div class="pair-box">
+                        <div class="pair-thumb">
+                            {% if match.lost_item.photo_filename %}
+                                <img class="pair-thumb" src="{{ url_for('static', filename='uploads/' + match.lost_item.photo_filename) }}" alt="{{ match.lost_item.item_name }}">
+                            {% else %}
+                                🚨
+                            {% endif %}
+                        </div>
+                        <div>
+                            <span class="badge badge-lost">Lost #{{ match.lost_item.id }}</span>
+                            <h3 style="margin-top:6px;">
+                                <a href="{{ url_for('item_detail', item_id=match.lost_item.id) }}">{{ match.lost_item.item_name }}</a>
+                            </h3>
+                            <p class="field-hint">{{ match.lost_item.description }}</p>
+                            <p class="field-hint" style="margin-top:4px;">
+                                📍 {{ match.lost_item.location }} &bull; 📅 {{ match.lost_item.event_date }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="pair-connector">&harr;</div>
+
+                    <div class="pair-box">
+                        <div class="pair-thumb">
+                            {% if match.found_item.photo_filename %}
+                                <img class="pair-thumb" src="{{ url_for('static', filename='uploads/' + match.found_item.photo_filename) }}" alt="{{ match.found_item.item_name }}">
+                            {% else %}
+                                📦
+                            {% endif %}
+                        </div>
+                        <div>
+                            <span class="badge badge-found">Found #{{ match.found_item.id }}</span>
+                            <h3 style="margin-top:6px;">
+                                <a href="{{ url_for('item_detail', item_id=match.found_item.id) }}">{{ match.found_item.item_name }}</a>
+                            </h3>
+                            <p class="field-hint">{{ match.found_item.description }}</p>
+                            <p class="field-hint" style="margin-top:4px;">
+                                📍 {{ match.found_item.location }} &bull; 📅 {{ match.found_item.event_date }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="breakdown-grid">
+                    <div class="breakdown-item">
+                        <div>Text &amp; Clues: <strong>{{ match.breakdown.text }}%</strong></div>
+                        <div class="progress-track">
+                            <div class="progress-fill" style="width: {{ match.breakdown.text }}%;"></div>
+                        </div>
+                    </div>
+                    <div class="breakdown-item">
+                        <div>Location: <strong>{{ match.breakdown.location }}%</strong></div>
+                        <div class="progress-track">
+                            <div class="progress-fill" style="width: {{ match.breakdown.location }}%;"></div>
+                        </div>
+                    </div>
+                    <div class="breakdown-item">
+                        <div>Date Proximity: <strong>{{ match.breakdown.date }}%</strong></div>
+                        <div class="progress-track">
+                            <div class="progress-fill" style="width: {{ match.breakdown.date }}%;"></div>
+                        </div>
+                    </div>
+                    <div class="breakdown-item">
+                        {% if match.breakdown.photo is not none %}
+                            <div>Photo Colors: <strong>{{ match.breakdown.photo }}%</strong></div>
+                            <div class="progress-track">
+                                <div class="progress-fill" style="width: {{ match.breakdown.photo }}%;"></div>
+                            </div>
+                        {% else %}
+                            <div>Photo Colors: <strong>N/A</strong></div>
+                            <p class="field-hint" style="margin-top:4px;">Need photos on both items</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="clue-tags">
+                    {% for reason in match.reasons %}
+                        <span class="clue-tag">{{ reason }}</span>
+                    {% endfor %}
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="panel">
+        <p>No matches met the current filter. Try reporting more Lost and Found items or switching the filter to All.</p>
+    </div>
+{% endif %}
+{% endblock %}

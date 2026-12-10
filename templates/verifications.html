@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Ownership Verification Queue{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <div>
+        <h1>🛡️ Ownership Verification Queue</h1>
+        <p class="section-subtitle">Review and approve ownership claims before items are handed over.</p>
+    </div>
+
+    <form method="GET" action="{{ url_for('verification_queue') }}" style="display:flex; gap:8px;">
+        <select name="status" aria-label="Filter claims by status">
+            <option value="" {% if not status_filter %}selected{% endif %}>All Claims</option>
+            <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending Review</option>
+            <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+            <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    </form>
+</div>
+
+{% if claims %}
+    <div class="match-list">
+        {% for c in claims %}
+            <article class="match-card">
+                <div class="match-header">
+                    <div>
+                        <span class="badge badge-{{ c.target_report_type }}">{{ c.target_report_type }} #{{ c.target_item_id }}</span>
+                        <strong style="margin-left:8px;">{{ c.target_item_name }}</strong>
+                    </div>
+                    <span class="badge {% if c.status == 'approved' %}badge-found{% elif c.status == 'rejected' %}badge-lost{% else %}badge-pending{% endif %}">
+                        {{ c.status }}
+                    </span>
+                </div>
+
+                <p><strong>Claimant:</strong> {{ c.claimant_name }} ({{ c.claimant_contact }})</p>
+                <p style="margin-top:6px;"><strong>Submitted Proof:</strong> {{ c.verification_answer }}</p>
+                {% if c.target_clue %}
+                    <p style="margin-top:6px;"><strong>Recorded Clue:</strong> {{ c.target_clue }}</p>
+                {% endif %}
+                <p class="field-hint" style="margin-top:6px;">
+                    🤖 AI Clue Match Score: <strong>{{ c.clue_match_score }}%</strong> &bull; Submitted {{ c.created_at }}
+                </p>
+
+                <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap;">
+                    <a class="btn btn-outline btn-sm" href="{{ url_for('verify_ownership', item_id=c.target_item_id) }}">Open Full Review</a>
+                    {% if c.status == 'pending' %}
+                        <form method="POST" action="{{ url_for('approve_claim_route', claim_id=c.id) }}" style="display:inline;">
+                            <button type="submit" class="btn btn-found btn-sm">✅ Approve &amp; Return</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('reject_claim_route', claim_id=c.id) }}" style="display:inline;">
+                            <button type="submit" class="btn btn-lost btn-sm">❌ Reject</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="panel">
+        <p class="section-subtitle">No ownership verification claims found. Select any item to start a verification request.</p>
+    </div>
+{% endif %}
+{% endblock %}

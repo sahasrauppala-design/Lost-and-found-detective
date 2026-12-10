@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Ownership Verification{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <div>
+        <a href="{{ url_for('item_detail', item_id=item.id) }}" class="field-hint">&larr; Back to Item #{{ item.id }}</a>
+        <h1 style="margin-top:6px;">🛡️ Ownership Verification</h1>
+        <p class="section-subtitle">
+            Before any item can be marked Returned, the claimant must prove ownership by describing unique hidden details.
+        </p>
+    </div>
+</div>
+
+<div class="detail-grid">
+    <!-- Left Column: Item Summary + Claim Submission Form -->
+    <div class="panel">
+        <span class="badge badge-{{ item.report_type }}">{{ item.report_type }} #{{ item.id }}</span>
+        <h2 style="margin-top:8px;">{{ item.item_name }}</h2>
+        <p class="field-hint" style="margin-bottom:12px;">
+            📍 {{ item.location }} &bull; 📅 {{ item.event_date }}
+            {% if item.holding_location %} &bull; Held at: {{ item.holding_location }}{% endif %}
+        </p>
+
+        {% if matched_item %}
+            <div class="alert alert-info" style="margin-bottom:16px;">
+                Linked with {{ matched_item.report_type|upper }} report #{{ matched_item.id }}:
+                <strong>{{ matched_item.item_name }}</strong>. Approving this verification will close both reports!
+            </div>
+        {% endif %}
+
+        {% if item.status == 'returned' %}
+            <div class="alert alert-success">
+                This item has already passed ownership verification and was returned to <strong>{{ item.returned_to }}</strong>.
+            </div>
+        {% else %}
+            <h3 style="margin-bottom:12px;">Step 1: Submit Proof of Ownership</h3>
+            <form method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="matched_id" value="{{ matched_item.id if matched_item else '' }}">
+
+                <div class="form-group">
+                    <label for="claimant_name">Your Full Name *</label>
+                    <input type="text" id="claimant_name" name="claimant_name" required
+                           placeholder="e.g., Aarav Sharma"
+                           value="{{ form_data.get('claimant_name', '') }}">
+                </div>
+
+                <div class="form-group">
+                    <label for="claimant_contact">College Email or Phone *</label>
+                    <input type="text" id="claimant_contact" name="claimant_contact" required
+                           placeholder="e.g., aarav.s@college.edu"
+                           value="{{ form_data.get('claimant_contact', '') }}">
+                </div>
+
+                <div class="form-group">
+                    <label for="verification_answer">Describe Hidden / Unique Details *</label>
+                    <textarea id="verification_answer" name="verification_answer" required
+                              placeholder="Mention stickers, engraved initials, contents inside, serial number, wallpaper, or exact marks not visible publicly...">{{ form_data.get('verification_answer', '') }}</textarea>
+                    <span class="field-hint">Our Detective AI will compare your answer against the finder's hidden clue.</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="proof_photo">Optional Proof Photo (Older photo or purchase receipt)</label>
+                    <input type="file" id="proof_photo" name="proof_photo" accept=".png,.jpg,.jpeg,.gif,.webp">
+                </div>
+
+                <button type="submit" class="btn btn-primary">Submit Ownership Verification</button>
+            </form>
+        {% endif %}
+    </div>
+
+    <!-- Right Column: Step 2 Reviewer Panel -->
+    <div class="panel">
+        <h3 style="margin-bottom:10px;">Step 2: Finder / Staff Verification Review</h3>
+        <p class="field-hint" style="margin-bottom:16px;">
+            Review each claimant's submitted proof against the recorded hidden clue before approving the return.
+        </p>
+
+        {% if item.verification_clue %}
+            <div class="clue-box" style="margin-bottom:18px;">
+                <strong>🔑 Recorded Hidden Verification Clue:</strong>
+                <p style="margin-top:4px; font-weight:600;">{{ item.verification_clue }}</p>
+            </div>
+        {% else %}
+            <div class="alert alert-info" style="margin-bottom:18px;">
+                No private clue was set when this item was reported; compare the claimant's details against the item description and photo.
+            </div>
+        {% endif %}
+
+        {% if claims %}
+            <div class="match-list">
+                {% for c in claims %}
+                    <div style="border:1px solid var(--border); border-radius:12px; padding:16px; background:var(--surface-muted);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+                            <div>
+                                <strong>{{ c.claimant_name }}</strong>
+                                <span class="field-hint">({{ c.claimant_contact }})</span>
+                            </div>
+                            <span class="badge {% if c.status == 'approved' %}badge-found{% elif c.status == 'rejected' %}badge-lost{% else %}badge-pending{% endif %}">
+                                {{ c.status }}
+                            </span>
+                        </div>
+
+                        <p style="margin-bottom:8px;"><strong>Claimant's Proof:</strong> {{ c.verification_answer }}</p>
+                        <p class="field-hint" style="margin-bottom:10px;">
+                            🤖 AI Clue Confidence: <strong>{{ c.clue_match_score }}%</strong> &bull; Submitted {{ c.created_at }}
+                        </p>
+
+                        {% if c.proof_photo %}
+                            <div style="margin-bottom:12px;">
+                                <p class="field-hint">Uploaded Proof Photo:</p>
+                                <img src="{{ url_for('static', filename='uploads/' + c.proof_photo) }}"
+                                     alt="Proof photo" style="max-width:200px; border-radius:8px; margin-top:4px; border:1px solid var(--border);">
+                            </div>
+                        {% endif %}
+
+                        {% if c.status == 'pending' %}
+                            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
+                                <form method="POST" action="{{ url_for('approve_claim_route', claim_id=c.id) }}" style="display:inline;">
+                                    <input type="hidden" name="reviewer_note" value="Ownership clue verified.">
+                                    <button type="submit" class="btn btn-found btn-sm">✅ Approve &amp; Mark Returned</button>
+                                </form>
+                                <form method="POST" action="{{ url_for('reject_claim_route', claim_id=c.id) }}" style="display:inline;">
+                                    <input type="hidden" name="reviewer_note" value="Verification details did not match.">
+                                    <button type="submit" class="btn btn-lost btn-sm">❌ Reject Claim</button>
+                                </form>
+                            </div>
+                        {% elif c.reviewer_note %}
+                            <p class="field-hint"><strong>Reviewer Note:</strong> {{ c.reviewer_note }} ({{ c.reviewed_at }})</p>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="section-subtitle">No verification claims have been submitted for this item yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

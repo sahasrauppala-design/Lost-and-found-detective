@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div>
+        <div class="hero-eyebrow">🕵️ Campus AI Detective Portal</div>
+        <h1>Reunite lost campus belongings faster with AI matching.</h1>
+        <p>
+            Lost your water bottle in the library or found wireless earbuds in the cafeteria?
+            Post a report with a photo, let our Detective AI spot lookalike items with
+            similarity scores, and verify true ownership before returning anything.
+        </p>
+        <div class="hero-actions">
+            <a class="btn btn-lost" href="{{ url_for('report_lost') }}">🚨 Report Lost Item</a>
+            <a class="btn btn-found" href="{{ url_for('report_found') }}">📦 Report Found Item</a>
+            <a class="btn btn-accent" href="{{ url_for('view_matches') }}">✨ View AI Matches</a>
+            <a class="btn btn-outline" href="{{ url_for('list_items') }}">Browse All Items</a>
+        </div>
+    </div>
+
+    <div class="hero-card">
+        <h3>How Detective Mode Works</h3>
+        <ul class="step-mini-list">
+            <li>
+                <span class="step-num">1</span>
+                <span><strong>Report &amp; Upload:</strong> Add item name, description, date, campus location, and a photo.</span>
+            </li>
+            <li>
+                <span class="step-num">2</span>
+                <span><strong>AI Matching:</strong> Compares keywords, synonyms, locations, dates, and photo colors.</span>
+            </li>
+            <li>
+                <span class="step-num">3</span>
+                <span><strong>Similarity Score:</strong> Ranks possible Lost &harr; Found pairs from 0% to 100%.</span>
+            </li>
+            <li>
+                <span class="step-num">4</span>
+                <span><strong>Verify Ownership:</strong> Claimant proves a hidden detail before the item is marked Returned.</span>
+            </li>
+        </ul>
+    </div>
+</section>
+
+<section class="stats-grid" aria-label="Portal Statistics">
+    <div class="stat-card">
+        <div class="stat-label">Active Lost Reports</div>
+        <div class="stat-value lost">{{ stats.lost_count }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Active Found Items</div>
+        <div class="stat-value found">{{ stats.found_count }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">AI Potential Matches</div>
+        <div class="stat-value ai">{{ stats.match_count }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Verified &amp; Returned</div>
+        <div class="stat-value returned">{{ stats.returned_count }}</div>
+    </div>
+</section>
+
+<section style="margin-bottom: 36px;">
+    <div class="section-header">
+        <div>
+            <h2>Top AI-Detected Matches</h2>
+            <p class="section-subtitle">Highest-scoring Lost &amp; Found pairs spotted automatically.</p>
+        </div>
+        <a class="btn btn-outline btn-sm" href="{{ url_for('view_matches') }}">See All Matches &rarr;</a>
+    </div>
+
+    {% if top_matches %}
+        <div class="match-list">
+            {% for match in top_matches %}
+                <article class="match-card">
+                    <div class="match-header">
+                        <div class="score-pill {% if match.confidence == 'High' %}score-high{% elif match.confidence == 'Medium' %}score-medium{% else %}score-low{% endif %}">
+                            🎯 {{ match.score }}% Match ({{ match.confidence }})
+                        </div>
+                        <a class="btn btn-primary btn-sm"
+                           href="{{ url_for('verify_ownership', item_id=match.found_item.id, matched_id=match.lost_item.id) }}">
+                            Verify Ownership &amp; Return
+                        </a>
+                    </div>
+                    <div class="match-pair">
+                        <div class="pair-box">
+                            <div class="pair-thumb">
+                                {% if match.lost_item.photo_filename %}
+                                    <img class="pair-thumb" src="{{ url_for('static', filename='uploads/' + match.lost_item.photo_filename) }}" alt="{{ match.lost_item.item_name }}">
+                                {% else %}
+                                    🚨
+                                {% endif %}
+                            </div>
+                            <div>
+                                <span class="badge badge-lost">Lost</span>
+                                <h3 style="margin-top:6px; font-size:1rem;">
+                                    <a href="{{ url_for('item_detail', item_id=match.lost_item.id) }}">{{ match.lost_item.item_name }}</a>
+                                </h3>
+                                <p class="field-hint">📍 {{ match.lost_item.location }} &bull; 📅 {{ match.lost_item.event_date }}</p>
+                            </div>
+                        </div>
+
+                        <div class="pair-connector">&harr;</div>
+
+                        <div class="pair-box">
+                            <div class="pair-thumb">
+                                {% if match.found_item.photo_filename %}
+                                    <img class="pair-thumb" src="{{ url_for('static', filename='uploads/' + match.found_item.photo_filename) }}" alt="{{ match.found_item.item_name }}">
+                                {% else %}
+                                    📦
+                                {% endif %}
+                            </div>
+                            <div>
+                                <span class="badge badge-found">Found</span>
+                                <h3 style="margin-top:6px; font-size:1rem;">
+                                    <a href="{{ url_for('item_detail', item_id=match.found_item.id) }}">{{ match.found_item.item_name }}</a>
+                                </h3>
+                                <p class="field-hint">📍 {{ match.found_item.location }} &bull; 📅 {{ match.found_item.event_date }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="clue-tags">
+                        {% for reason in match.reasons %}
+                            <span class="clue-tag">{{ reason }}</span>
+                        {% endfor %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="panel">
+            <p class="section-subtitle">No active matches yet. Submit a Lost or Found report to run Detective AI!</p>
+        </div>
+    {% endif %}
+</section>
+
+<section>
+    <div class="section-header">
+        <div>
+            <h2>Recent Campus Reports</h2>
+            <p class="section-subtitle">Latest lost and found items reported by students and staff.</p>
+        </div>
+        <a class="btn btn-outline btn-sm" href="{{ url_for('list_items') }}">Browse All Items &rarr;</a>
+    </div>
+
+    {% if recent_items %}
+        <div class="items-grid">
+            {% for item in recent_items %}
+                <article class="card">
+                    <div class="card-media">
+                        {% if item.photo_filename %}
+                            <img src="{{ url_for('static', filename='uploads/' + item.photo_filename) }}" alt="{{ item.item_name }}">
+                        {% else %}
+                            <div class="photo-placeholder">
+                                <span>{% if item.report_type == 'lost' %}🔎{% else %}📦{% endif %}</span>
+                                <small>No photo uploaded</small>
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div class="card-body">
+                        <div class="badge-row">
+                            <span class="badge badge-{{ item.report_type }}">{{ item.report_type }}</span>
+                            {% if item.status == 'returned' %}
+                                <span class="badge badge-returned">Returned</span>
+                            {% elif item.status == 'pending_verification' %}
+                                <span class="badge badge-pending">Verifying</span>
+                            {% else %}
+                                <span class="badge badge-category">{{ item.category }}</span>
+                            {% endif %}
+                        </div>
+                        <h3 class="card-title">{{ item.item_name }}</h3>
+                        <p class="card-desc">{{ item.description }}</p>
+                        <div class="meta-list">
+                            <span>📍 {{ item.location }}</span>
+                            <span>📅 {{ item.event_date }}</span>
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <a class="btn btn-outline btn-sm" href="{{ url_for('item_detail', item_id=item.id) }}">View Case</a>
+                        {% if item.status != 'returned' %}
+                            <a class="btn btn-primary btn-sm" href="{{ url_for('verify_ownership', item_id=item.id) }}">Verify &amp; Claim</a>
+                        {% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="panel">
+            <p>No items reported yet. Be the first to report a lost or found item!</p>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

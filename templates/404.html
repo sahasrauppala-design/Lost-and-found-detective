@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Page Not Found{% endblock %}
+
+{% block content %}
+<div class="panel" style="text-align:center; padding:48px 24px;">
+    <h1 style="font-size:2.4rem; margin-bottom:10px;">🔍 404 — Case Not Found</h1>
+    <p class="section-subtitle" style="margin-bottom:20px;">
+        We couldn't find the page or item report you were looking for.
+    </p>
+    <a class="btn btn-primary" href="{{ url_for('index') }}">Return to Home Page</a>
+</div>
+{% endblock %}

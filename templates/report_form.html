@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}{% if report_type == 'lost' %}Report Lost Item{% else %}Report Found Item{% endif %}{% endblock %}
+
+{% block content %}
+<div class="form-layout">
+    <div class="section-header">
+        <div>
+            <h1>
+                {% if report_type == 'lost' %}
+                    🚨 Report a Lost Item
+                {% else %}
+                    📦 Report a Found Item
+                {% endif %}
+            </h1>
+            <p class="section-subtitle">
+                {% if report_type == 'lost' %}
+                    Describe what you lost so Detective AI can scan found reports for a match.
+                {% else %}
+                    Log an item you found on campus so its true owner can identify and verify it.
+                {% endif %}
+            </p>
+        </div>
+        <a class="btn btn-outline btn-sm" href="{{ url_for('list_items') }}">View All Items</a>
+    </div>
+
+    <div class="panel">
+        <form method="POST" enctype="multipart/form-data">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="item_name">Item Name *</label>
+                    <input type="text" id="item_name" name="item_name" required
+                           placeholder="e.g., Blue Hydro Flask Water Bottle"
+                           value="{{ form_data.get('item_name', '') }}">
+                </div>
+
+                <div class="form-group">
+                    <label for="category">Category *</label>
+                    <select id="category" name="category" required>
+                        <option value="">Select a category...</option>
+                        {% for cat in categories %}
+                            <option value="{{ cat }}" {% if form_data.get('category') == cat %}selected{% endif %}>
+                                {{ cat }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="event_date">
+                        {% if report_type == 'lost' %}Date Lost *{% else %}Date Found *{% endif %}
+                    </label>
+                    <input type="date" id="event_date" name="event_date" required
+                           value="{{ form_data.get('event_date', today) }}">
+                </div>
+
+                <div class="form-group">
+                    <label for="location">
+                        {% if report_type == 'lost' %}Where was it lost? *{% else %}Where was it found? *{% endif %}
+                    </label>
+                    <input type="text" id="location" name="location" list="campus-locs" required
+                           placeholder="e.g., Main Library - 2nd Floor"
+                           value="{{ form_data.get('location', '') }}">
+                    <datalist id="campus-locs">
+                        {% for loc in campus_locations %}
+                            <option value="{{ loc }}">
+                        {% endfor %}
+                    </datalist>
+                </div>
+
+                <div class="form-group full">
+                    <label for="description">Detailed Description *</label>
+                    <textarea id="description" name="description" required
+                              placeholder="Include color, brand, size, scratches, or anything noticeable...">{{ form_data.get('description', '') }}</textarea>
+                    <span class="field-hint">Tip: Clear keywords like color, brand, and model help the AI Detective match items accurately.</span>
+                </div>
+
+                {% if report_type == 'found' %}
+                <div class="form-group full">
+                    <label for="holding_location">Where is the item currently kept?</label>
+                    <input type="text" id="holding_location" name="holding_location"
+                           placeholder="e.g., Campus Security Desk Room 102, or With Finder"
+                           value="{{ form_data.get('holding_location', '') }}">
+                </div>
+                {% endif %}
+
+                <div class="form-group full">
+                    <label for="verification_clue">
+                        {% if report_type == 'found' %}
+                            Private Verification Clue (Recommended for Ownership Check)
+                        {% else %}
+                            Secret Detail Only You Know (Helps Prove Ownership)
+                        {% endif %}
+                    </label>
+                    <input type="text" id="verification_clue" name="verification_clue"
+                           placeholder="e.g., Sticker underneath, engraved initials inside lid, lock screen photo"
+                           value="{{ form_data.get('verification_clue', '') }}">
+                    <span class="field-hint">Kept hidden from public item cards and used during ownership verification before return.</span>
+                </div>
+
+                <div class="form-group full">
+                    <label for="photo">Upload Item Photo (Optional, PNG/JPG/WEBP up to 5 MB)</label>
+                    <div class="file-drop">
+                        <input type="file" id="photo" name="photo" accept=".png,.jpg,.jpeg,.gif,.webp">
+                        <img id="photo-preview" class="preview-img" alt="Selected photo preview">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="reporter_name">Your Name *</label>
+                    <input type="text" id="reporter_name" name="reporter_name" required
+                           placeholder="e.g., Alex Morgan"
+                           value="{{ form_data.get('reporter_name', '') }}">
+                </div>
+
+                <div class="form-group">
+                    <label for="reporter_contact">College Email or Phone *</label>
+                    <input type="text" id="reporter_contact" name="reporter_contact" required
+                           placeholder="e.g., alex.m@college.edu"
+                           value="{{ form_data.get('reporter_contact', '') }}">
+                </div>
+            </div>
+
+            <div style="display:flex; gap:12px; margin-top:10px; flex-wrap:wrap;">
+                <button type="submit" class="btn {% if report_type == 'lost' %}btn-lost{% else %}btn-found{% endif %}">
+                    {% if report_type == 'lost' %}Submit Lost Report{% else %}Submit Found Report{% endif %}
+                </button>
+                <a class="btn btn-outline" href="{{ url_for('index') }}">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    const photoInput = document.getElementById("photo");
+    const preview = document.getElementById("photo-preview");
+    if (photoInput && preview) {
+        photoInput.addEventListener("change", function () {
+            const file = this.files && this.files[0];
+            if (file) {
+                preview.src = URL.createObjectURL(file);
+                preview.style.display = "inline-block";
+            } else {
+                preview.style.display = "none";
+            }
+        });
+    }
+</script>
+{% endblock %}
